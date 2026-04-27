@@ -189,6 +189,74 @@
             }
         }
 
+        /* Token输入弹窗 */
+        .token-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .token-modal.hidden {
+            display: none;
+        }
+
+        .token-content {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .token-content h2 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .token-content p {
+            margin-bottom: 20px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .token-content input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 14px;
+            margin-bottom: 20px;
+            outline: none;
+        }
+
+        .token-content input:focus {
+            border-color: #667eea;
+        }
+
+        .token-content button {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .token-content button:hover {
+            transform: scale(1.05);
+        }
+
         @media (max-width: 600px) {
             .chat-container {
                 height: 100vh;
@@ -202,6 +270,16 @@
     </style>
 </head>
 <body>
+    <!-- Token输入弹窗 -->
+    <div class="token-modal" id="tokenModal">
+        <div class="token-content">
+            <h2>🔑 配置API Token</h2>
+            <p>请输入Coze部署页面的API Token</p>
+            <input type="text" id="tokenInput" placeholder="粘贴你的API Token">
+            <button onclick="saveToken()">确认</button>
+        </div>
+    </div>
+
     <div class="chat-container">
         <div class="chat-header">
             <h1>🎨 AI策展导师</h1>
@@ -226,6 +304,23 @@
     <script>
         const API_URL = 'https://vjwht2wpqd.coze.site/stream_run';
         const THREAD_ID = 'chat-' + Date.now();
+        let API_TOKEN = localStorage.getItem('coze_api_token') || '';
+
+        // 如果没有Token，显示输入框
+        if (!API_TOKEN) {
+            document.getElementById('tokenModal').classList.remove('hidden');
+        }
+
+        function saveToken() {
+            const token = document.getElementById('tokenInput').value.trim();
+            if (token) {
+                API_TOKEN = token;
+                localStorage.setItem('coze_api_token', token);
+                document.getElementById('tokenModal').classList.add('hidden');
+            } else {
+                alert('请输入API Token');
+            }
+        }
 
         function addMessage(content, type) {
             const messagesDiv = document.getElementById('messages');
@@ -279,6 +374,12 @@
         }
 
         async function sendMessage() {
+            // 检查Token
+            if (!API_TOKEN) {
+                document.getElementById('tokenModal').classList.remove('hidden');
+                return;
+            }
+
             const input = document.getElementById('userInput');
             const message = input.value.trim();
 
@@ -295,6 +396,7 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + API_TOKEN,
                     },
                     body: JSON.stringify({
                         input: {
@@ -314,7 +416,8 @@
                 });
 
                 if (!response.ok) {
-                    throw new Error('网络请求失败');
+                    const errorText = await response.text();
+                    throw new Error(`请求失败 (${response.status}): ${errorText}`);
                 }
 
                 const reader = response.body.getReader();
@@ -364,6 +467,7 @@
 
             } catch (error) {
                 hideLoading();
+                console.error('API Error:', error);
                 addMessage('抱歉，发生了错误：' + error.message, 'assistant');
             } finally {
                 document.getElementById('sendBtn').disabled = false;
